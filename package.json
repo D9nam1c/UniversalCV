@@ -1,0 +1,26 @@
+{
+  "name": "universalcv",
+  "productName": "UniversalCV",
+  "version": "1.0.0",
+  "description": "Local desktop workspace for tailoring job applications",
+  "private": true,
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "package:win": "electron-packager . UniversalCV --platform=win32 --arch=x64 --icon=src/app.ico --out=dist --overwrite --ignore=\"^/test(/|$)\""
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/manrope": "^6.0.0",
+    "adm-zip": "^0.6.1",
+    "cheerio": "^1.2.0",
+    "docx": "^9.21.0",
+    "ipaddr.js": "^2.5.0",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "45.8.2"
+  }
+}

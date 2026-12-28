@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:">
+  <title>UniversalCV</title>
+  <link rel="stylesheet" href="../node_modules/@fontsource-variable/inter/wght.css">
+  <link rel="stylesheet" href="../node_modules/@fontsource-variable/manrope/wght.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="renderer.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark" data-icon="brand"></span><span>Universal<span>CV</span></span></div>
+      <nav aria-label="Main navigation">
+        <button id="workspaceNav" class="nav-link active" type="button"><span data-icon="dashboard"></span> Workspace</button>
+        <button id="historyNav" class="nav-link" type="button"><span data-icon="stack"></span> Applications</button>
+        <button id="baseNav" class="nav-link" type="button"><span data-icon="file"></span> Base resume</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="privacy"><span data-icon="shield"></span><span><strong>Local workspace</strong><small>Drafts stored on this PC</small></span></div>
+        <button id="settingsNav" class="nav-link" type="button"><span data-icon="settings"></span> Settings</button>
+      </div>
+    </aside>
+    <div class="body">
+      <header class="topbar">
+        <div class="breadcrumb"><span data-icon="dashboard"></span><span id="breadcrumb">Workspace</span></div>
+        <div class="topbar-actions">
+          <button id="modelBadge" type="button" class="model-badge" title="Open local model settings"><span class="status-dot"></span><span id="modelBadgeLabel">Checking model</span></button>
+          <div class="theme-picker" role="group" aria-label="Color theme">
+            <button id="lightTheme" class="theme-button" type="button" data-set-theme="light" aria-label="White theme" aria-pressed="true" title="White theme"><span data-icon="sun"></span></button>
+            <button id="darkTheme" class="theme-button" type="button" data-set-theme="dark" aria-label="Dark theme" aria-pressed="false" title="Dark theme"><span data-icon="moonStars"></span></button>
+          </div>
+          <button id="settingsTop" class="icon-button" title="Settings" aria-label="Settings" type="button"><span data-icon="settings"></span></button>
+        </div>
+      </header>
+      <main>
+        <div id="workspaceView">
+          <section class="page-heading">
+            <div><h1>Application workspace</h1><p>Tailor your resume and cover letter to a specific role.</p></div>
+            <button id="newApplication" class="button secondary" type="button"><span data-icon="plus"></span> New application</button>
+          </section>
+          <div class="workspace-grid">
+            <div class="column inputs">
+              <section class="card job-card" aria-labelledby="jobTitle">
+                <div class="section-heading"><span class="section-icon" data-icon="briefcase"></span><div><h2 id="jobTitle">Job details</h2><p>Import a posting or paste the job description.</p></div></div>
+                <div class="job-fields">
+                  <div class="field">
+                    <label for="jobUrl">Job posting URL</label>
+                    <div class="url-row"><div class="input-icon"><span data-icon="link"></span><input id="jobUrl" type="url" placeholder="https://company.com/careers/role" maxlength="2400"></div><button id="importPosting" type="button" class="button secondary import-button"><span data-icon="download"></span> Import</button></div>
+                    <p id="importFeedback" class="notice" role="status" hidden></p>
+                  </div>
+                  <div class="or-rule"><span>or paste below</span></div>
+                  <div class="field">
+                    <div class="label-row"><label for="jobDescription">Job description</label><span id="characterCount" class="field-note">0 characters</span></div>
+                    <textarea id="jobDescription" rows="6" maxlength="14000" placeholder="Paste the responsibilities, qualifications, and any other details from the posting."></textarea>
+                  </div>
+                  <div class="two-fields">
+                    <div class="field"><label for="jobRole">Job title <span>optional</span></label><input id="jobRole" placeholder="e.g. Product Designer" maxlength="140"></div>
+                    <div class="field"><label for="jobCompany">Company <span>optional</span></label><input id="jobCompany" placeholder="e.g. Acme" maxlength="140"></div>
+                  </div>
+                </div>
+              </section>
+              <section class="card resume-card" aria-labelledby="baseTitle">
+                <div class="section-heading"><span class="section-icon teal" data-icon="file"></span><div><h2 id="baseTitle">Base resume</h2><p>Your starting point for every application.</p></div></div>
+                <div class="file-tile"><span class="file-tile-icon" data-icon="file"></span><div><strong id="baseName">Add your resume</strong><small id="baseMeta">PDF, DOCX, TXT, or pasted text</small></div><button id="baseButton" class="button secondary small" type="button"><span data-icon="upload"></span><span id="baseButtonLabel">Add resume</span></button></div>
+              </section>
+              <div class="action-area">
+                <button id="generate" class="button primary generate" type="button"><span data-icon="sparkles"></span><span id="generateLabel">Generate application drafts</span><span data-icon="arrowRight" class="action-arrow"></span></button>
+                <button id="cancelGeneration" class="button secondary small" type="button" hidden>Cancel</button>
+                <p id="generateFeedback" class="notice" role="status" hidden></p>
+              </div>
+            </div>
+            <div class="column outputs">
+              <section class="card drafts-card" aria-labelledby="draftsTitle">
+                <div class="section-heading"><span class="section-icon" data-icon="stack"></span><div><h2 id="draftsTitle">Your drafts</h2><p>Review and edit before exporting.</p></div><button id="exportDrafts" class="button secondary small export-button" type="button" disabled><span data-icon="download"></span><span>Export</span></button></div>
+                <div class="tabs" role="tablist" aria-label="Application drafts">
+                  <button id="resumeTab" class="tab selected" role="tab" aria-controls="draftPanel" aria-selected="true" type="button"><span data-icon="file"></span> Resume</button>
+                  <button id="letterTab" class="tab" role="tab" aria-controls="draftPanel" aria-selected="false" tabindex="-1" type="button"><span data-icon="mail"></span> Cover letter</button>
+                </div>
+                <div id="draftPanel" role="tabpanel" aria-labelledby="resumeTab" class="draft-panel">
+                  <div id="draftEmpty" class="draft-empty">
+                    <div class="document-art" aria-hidden="true"><span class="paper back"></span><span class="paper front"><i></i><i></i><i></i><i></i></span><span class="art-spark" data-icon="sparkles"></span></div>
+                    <strong id="draftEmptyTitle">Your tailored resume will appear here</strong><p id="draftEmptyText">Add your resume and a job description to create a draft.</p>
+                  </div>
+                  <textarea id="draftText" maxlength="18000" aria-label="Edit current draft" spellcheck="true" hidden></textarea>
+                </div>
+                <div id="exportFooter" class="export-footer" hidden><span data-icon="folder"></span><span id="exportLabel"></span><button id="openExport" class="text-button" type="button">Open folder</button></div>
+              </section>
+              <section class="card chat-card" aria-labelledby="assistantTitle">
+                <div class="section-heading"><span class="section-icon violet" data-icon="chat"></span><div><h2 id="assistantTitle">Revision chat</h2><p>Ask the agent for changes to your drafts.</p></div></div>
+                <div id="chatMessages" class="chat-messages" role="log" aria-label="Revision messages" hidden></div>
+                <div id="proposal" class="proposal" hidden>
+                  <div class="label-row"><strong id="proposalTitle">Suggested revision</strong><button id="reviewProposal" class="text-button" type="button">Review changes</button></div>
+                  <div class="proposal-actions"><button id="applyProposal" class="button primary small" type="button">Apply revision</button><button id="dismissProposal" class="button secondary small" type="button">Dismiss</button></div>
+                </div>
+                <form id="chatForm">
+                  <div class="chat-compose"><textarea id="chatInput" rows="2" maxlength="3000" aria-label="Revision request" placeholder="e.g. Make the opening more direct"></textarea><button id="sendChat" class="button primary send" type="submit" title="Send revision request" aria-label="Send revision request" disabled><span data-icon="send"></span></button></div>
+                  <div class="chat-meta"><label for="revisionTarget">Edit</label><select id="revisionTarget"><option value="resume">Resume</option><option value="letter">Cover letter</option><option value="both">Both drafts</option></select><button id="cancelRevision" class="text-button" type="button" hidden>Cancel</button><span id="chatFeedback" role="status"></span></div>
+                </form>
+              </section>
+            </div>
+          </div>
+        </div>
+        <div id="historyView" hidden>
+          <section class="page-heading"><div><h1>Applications</h1><p>Reopen previous job applications and drafts.</p></div><button id="historyNew" class="button primary" type="button"><span data-icon="plus"></span> New application</button></section>
+          <section class="card history-card" aria-label="Saved applications"><div id="historyList"></div></section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div id="toast" role="status" class="toast" hidden></div>
+  <dialog id="baseDialog" aria-labelledby="baseDialogTitle">
+    <div class="modal-header"><div><h2 id="baseDialogTitle">Base resume</h2><p>Add the original resume the agent should use as its source.</p></div><button class="icon-button close-dialog" data-close="baseDialog" type="button" aria-label="Close"><span data-icon="close"></span></button></div>
+    <div class="modal-body"><div class="field"><div class="label-row"><label for="baseText">Resume text</label><button id="chooseResume" class="button secondary small" type="button"><span data-icon="upload"></span> Select file</button></div><textarea id="baseText" rows="12" maxlength="14000" placeholder="Paste your original resume here or select a file."></textarea><p id="baseDialogFeedback" class="notice" role="status" hidden></p></div></div>
+    <div class="modal-footer"><button class="button secondary" data-close="baseDialog" type="button">Cancel</button><button id="saveBase" class="button primary" type="button">Save base resume</button></div>
+  </dialog>
+  <dialog id="settingsDialog" aria-labelledby="settingsTitle">
+    <div class="modal-header"><div><h2 id="settingsTitle">Settings</h2><p>Set the agent’s writing preferences and export location.</p></div><button class="icon-button close-dialog" data-close="settingsDialog" type="button" aria-label="Close"><span data-icon="close"></span></button></div>
+    <form id="settingsForm">
+      <div class="modal-body settings-body">
+        <section><h3><span data-icon="chip"></span> Local model</h3>
+          <div class="two-fields model-fields"><div class="field"><label for="settingModel">Ollama model</label><select id="settingModel"></select></div><div class="field"><label for="settingReasoning">Reasoning effort</label><select id="settingReasoning"><option>Low</option><option>Medium</option><option>High</option></select></div></div>
+          <p class="settings-note">Qwen3 uses thinking for Medium and High. Models with graded reasoning, such as gpt-oss, use the exact setting.</p>
+          <div class="settings-actions"><button id="checkModel" class="button secondary small" type="button"><span data-icon="refresh"></span> Check connection</button><button id="downloadModel" class="button secondary small" type="button" hidden>Download Qwen3 8B</button><button id="installOllama" class="text-button" type="button" hidden>Get Ollama</button><button id="cancelDownload" class="text-button" type="button" hidden>Cancel download</button></div>
+          <p id="settingsStatus" class="notice" role="status" hidden></p>
+        </section>
+        <section><h3><span data-icon="pen"></span> Writing preferences</h3><div class="three-fields">
+          <div class="field"><label for="settingTone">Tone</label><select id="settingTone"><option>Professional</option><option>Confident</option><option>Warm</option><option>Direct</option><option>Formal</option></select></div>
+          <div class="field"><label for="settingResumeLength">Resume length</label><select id="settingResumeLength"><option>Concise</option><option>Balanced</option><option>Detailed</option></select></div>
+          <div class="field"><label for="settingLetterLength">Cover letter length</label><select id="settingLetterLength"><option>Concise</option><option>Balanced</option><option>Detailed</option></select></div>
+        </div></section>
+        <section><h3><span data-icon="folder"></span> File export</h3>
+          <div class="field"><label for="settingDirectory">Destination folder</label><div class="url-row"><input id="settingDirectory" required maxlength="1000" spellcheck="false"><button id="browseFolder" class="button secondary" type="button">Browse</button></div></div>
+          <div class="field format-field"><label for="settingFormat">File format</label><select id="settingFormat"><option value="docx">Word (.docx)</option><option value="pdf">PDF (.pdf)</option><option value="txt">Plain text (.txt)</option></select></div>
+          <label class="check-row"><input id="settingAutoExport" type="checkbox"> Automatically export after generation and approved revisions</label>
+        </section>
+      </div>
+      <div class="modal-footer"><button class="button secondary" data-close="settingsDialog" type="button">Cancel</button><button id="saveSettings" class="button primary" type="submit">Save settings</button></div>
+    </form>
+  </dialog>
+  <dialog id="proposalDialog" aria-labelledby="proposalDialogTitle">
+    <div class="modal-header"><div><h2 id="proposalDialogTitle">Review suggested changes</h2><p>Read the proposed drafts before applying the revision.</p></div><button class="icon-button close-dialog" data-close="proposalDialog" type="button" aria-label="Close"><span data-icon="close"></span></button></div>
+    <div id="proposalPreview" class="modal-body proposal-preview"></div>
+    <div class="modal-footer"><button class="button secondary" data-close="proposalDialog" type="button">Close review</button><button id="applyReviewed" class="button primary" type="button">Apply revision</button></div>
+  </dialog>
+</body>
+</html>
