@@ -11,12 +11,21 @@ function publicAddress(address) {
 }
 
 function parseUrl(value) {
+  const input = value.trim().replace(/^<([^<>]+)>$/, '$1');
+  const address = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?=[/?#]|$)/i.test(input) ? `https://${input}` : input;
   let url;
-  try { url = new URL(value); } catch { throw new Error('Enter a complete URL beginning with https:// or http://.'); }
+  try { url = new URL(address); } catch { throw new Error('Enter a complete job posting URL.'); }
   if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port) {
     throw new Error('Use a public HTTP or HTTPS page with a standard port.');
   }
   return url;
+}
+
+function postingResponseError(status) {
+  if (status === 401 || status === 403) return new Error(`The site refused direct import (HTTP ${status}). Open the posting in your browser and copy the job description.`);
+  if (status === 404 || status === 410) return new Error(`The posting may have moved or expired (HTTP ${status}). Check the link in your browser.`);
+  if (status === 429) return new Error('The site is limiting requests. Open the posting in your browser or try importing again later.');
+  return new Error(`The page did not return readable text (HTTP ${status}).`);
 }
 
 async function download(url, signal) {
@@ -44,7 +53,7 @@ async function download(url, signal) {
       const type = headers['content-type'] || '';
       if (statusCode !== 200 || !/^(text\/(html|plain)|application\/xhtml\+xml)\b/i.test(type)) {
         response.destroy();
-        reject(new Error(`The page did not return readable text (HTTP ${statusCode}).`));
+        reject(postingResponseError(statusCode));
         return;
       }
       let size = 0;
@@ -96,6 +105,11 @@ function extractPosting(bytes, type) {
   }
   $('script, style, noscript, nav, footer, aside, template, form, [hidden], [aria-hidden="true"]').remove();
   const title = tidy($('h1').first().text() || $('title').first().text());
+  const description = $('#jobDescriptionText, [itemprop="description"]').first();
+  if (description.length) {
+    const text = readableText($, description);
+    if (text.length >= 100) return { title: title.slice(0, 140), company: '', text };
+  }
   const main = $('main, [role="main"]').first();
   return { title: title.length <= 140 ? title : '', company: '', text: readableText($, main.length ? main : $('body')) };
 }
@@ -119,4 +133,4 @@ async function fetchPosting(value, cancellation) {
   throw new Error('The page redirected too many times.');
 }
 
-module.exports = { extractPosting, fetchPosting, publicAddress };
+module.exports = { extractPosting, fetchPosting, parseUrl, postingResponseError, publicAddress };

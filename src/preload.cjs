@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('universalCV', {
   revise: (settings, application, base, instruction, target) => ipcRenderer.invoke('model:revise', settings, application, base, instruction, target),
   onProgress: (listener) => ipcRenderer.on('model:progress', (_event, value) => listener(value)),
   importPosting: (url) => ipcRenderer.invoke('posting:import', url),
+  openPosting: (url) => ipcRenderer.invoke('posting:open', url),
+  pastePosting: () => ipcRenderer.invoke('posting:paste'),
   importResume: () => ipcRenderer.invoke('resume:import'),
   chooseFolder: (current) => ipcRenderer.invoke('folder:choose', current),
   openFolder: (id) => ipcRenderer.invoke('folder:open', id),

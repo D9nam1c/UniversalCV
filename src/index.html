@@ -51,6 +51,7 @@
                     <label for="jobUrl">Job posting URL</label>
                     <div class="url-row"><div class="input-icon"><span data-icon="link"></span><input id="jobUrl" type="url" placeholder="https://company.com/careers/role" maxlength="2400"></div><button id="importPosting" type="button" class="button secondary import-button"><span data-icon="download"></span> Import</button></div>
                     <p id="importFeedback" class="notice" role="status" hidden></p>
+                    <div id="postingFallback" class="posting-fallback" hidden><button id="openPosting" class="button secondary small" type="button"><span data-icon="link"></span> Open in browser</button><button id="pastePosting" class="button secondary small" type="button">Paste copied description</button></div>
                   </div>
                   <div class="or-rule"><span>or paste below</span></div>
                   <div class="field">
@@ -129,12 +130,12 @@
         </section>
         <section><h3><span data-icon="pen"></span> Writing preferences</h3><div class="three-fields">
           <div class="field"><label for="settingTone">Tone</label><select id="settingTone"><option>Professional</option><option>Confident</option><option>Warm</option><option>Direct</option><option>Formal</option></select></div>
-          <div class="field"><label for="settingResumeLength">Resume length</label><select id="settingResumeLength"><option>Concise</option><option>Balanced</option><option>Detailed</option></select></div>
+          <div class="field"><label for="settingResumeLength">Resume detail (one page)</label><select id="settingResumeLength"><option>Concise</option><option>Balanced</option><option>Detailed</option></select></div>
           <div class="field"><label for="settingLetterLength">Cover letter length</label><select id="settingLetterLength"><option>Concise</option><option>Balanced</option><option>Detailed</option></select></div>
         </div></section>
         <section><h3><span data-icon="folder"></span> File export</h3>
           <div class="field"><label for="settingDirectory">Destination folder</label><div class="url-row"><input id="settingDirectory" required maxlength="1000" spellcheck="false"><button id="browseFolder" class="button secondary" type="button">Browse</button></div></div>
-          <div class="field format-field"><label for="settingFormat">File format</label><select id="settingFormat"><option value="docx">Word (.docx)</option><option value="pdf">PDF (.pdf)</option><option value="txt">Plain text (.txt)</option></select></div>
+          <div class="field format-field"><label for="settingFormat">File format</label><select id="settingFormat"><option value="docx">Word (.docx)</option><option value="pdf">PDF (.pdf)</option><option value="txt">PDF resume + text letter</option></select></div>
           <label class="check-row"><input id="settingAutoExport" type="checkbox"> Automatically export after generation and approved revisions</label>
         </section>
       </div>

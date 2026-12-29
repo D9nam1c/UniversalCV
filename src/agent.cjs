@@ -67,8 +67,8 @@ const scope = [
 
 function preferences(settings) {
   const letterLength = { Concise: 'about 150–220 words', Balanced: 'about 220–320 words', Detailed: 'about 320–420 words' };
-  const resumeLength = { Concise: 'prioritize the most relevant roles and bullets for about one page', Balanced: 'target one to two pages, retaining relevant experience', Detailed: 'retain more relevant detail and target two pages' };
-  return `Tone: ${settings.tone}. Resume length: ${resumeLength[settings.resumeLength]}. Cover letter length: ${letterLength[settings.letterLength]}.`;
+  const resumeLength = { Concise: 'use only the strongest relevant bullets', Balanced: 'retain relevant experience and concise bullets', Detailed: 'use concise wording to retain more relevant detail' };
+  return `Tone: ${settings.tone}. The resume must fit on one page; ${resumeLength[settings.resumeLength]}. Cover letter length: ${letterLength[settings.letterLength]}.`;
 }
 
 function schema(fields) {

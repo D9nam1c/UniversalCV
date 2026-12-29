@@ -4,9 +4,12 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 const { exportDrafts, readResume } = require('../src/documents.cjs');
-const { extractPosting, fetchPosting, publicAddress } = require('../src/posting.cjs');
+const { extractPosting, fetchPosting, parseUrl, postingResponseError, publicAddress } = require('../src/posting.cjs');
 const { checkResumeHistory, localName, tailorFromSource } = require('../src/agent.cjs');
 const { store } = require('../src/workspace.cjs');
+const { applyTemplate } = require('../src/resume-layout.cjs');
+const { Document, Packer, Paragraph, TextRun } = require('docx');
+const AdmZip = require('adm-zip');
 
 const sample = {
   id: 'application-1', role: 'Records Coordinator', company: 'Example Health',
@@ -36,6 +39,15 @@ test('public page import refuses loopback and private address families', async (
   assert.equal(publicAddress('1.1.1.1'), true);
   await assert.rejects(fetchPosting('http://127.0.0.1'), /Only public/);
   await assert.rejects(fetchPosting('file:///C:/Windows'), /public HTTP/);
+});
+
+test('accepts copied job URLs and supplies browser instructions for protected postings', () => {
+  assert.equal(parseUrl(' <www.indeed.com/viewjob?jk=example> ').href, 'https://www.indeed.com/viewjob?jk=example');
+  assert.throws(() => parseUrl('javascript:alert(1)'), /public HTTP/);
+  assert.match(postingResponseError(401).message, /copy the job description/);
+  const description = `${sample.description} The role includes weekly collaboration with clinic staff and support for seasonal audits.`;
+  const html = Buffer.from(`<h1>${sample.role}</h1><main><p>Surrounding page</p><div id="jobDescriptionText">${description}</div></main>`);
+  assert.equal(extractPosting(html, 'text/html').text, description);
 });
 
 test('local model selection blocks cloud tags and remote endpoint names', () => {
@@ -79,6 +91,32 @@ test('exports separate application versions and reads Word output as resume inpu
   const text = await exportDrafts({ directory, format: 'txt' }, sample);
   assert.notEqual(text, docx);
   assert.equal(await readFile(path.join(text, 'Cover Letter.txt'), 'utf8'), sample.letter);
+});
+
+test('uses the fallback for an unavailable default export folder and explains invalid custom destinations', async (t) => {
+  const parent = await tempFolder(t);
+  const blocked = path.join(parent, 'blocked');
+  await writeFile(blocked, 'A file occupies this path.');
+  const settings = { directory: path.join(blocked, 'UniversalCV'), format: 'docx' };
+  const fallback = path.join(parent, 'Desktop Exports');
+  const exported = await exportDrafts(settings, sample, undefined, fallback);
+  assert.equal(path.dirname(exported), fallback);
+  assert.deepEqual((await readdir(exported)).sort(), ['Cover Letter.docx', 'Resume.docx']);
+  await assert.rejects(exportDrafts(settings, sample), /Choose a writable folder in Settings/);
+});
+
+test('preserves exact Word runs and page setup when a resume line was wrapped by PDF extraction', async () => {
+  const original = await Packer.toBuffer(new Document({ sections: [{
+    properties: { page: { margin: { top: 420 } } },
+    children: [new Paragraph({ children: [new TextRun({ text: 'Morgan Chen', bold: true, color: '185486' })] }),
+      new Paragraph('Organized intake records and documented team procedures.'), new Paragraph('Knowledge of office processes.')],
+  }] }));
+  const tailored = applyTemplate(original, 'Morgan Chen\nOrganized intake records and\ndocumented team procedures.\nKnowledge of records processes.');
+  const xml = new AdmZip(tailored).readAsText('word/document.xml');
+  assert.match(xml, /<w:b\/?>(?:<\/w:b>)?.*185486.*Morgan Chen/);
+  assert.match(xml, /Organized intake records and documented team procedures\./);
+  assert.match(xml, /Knowledge of records processes\./);
+  assert.match(xml, /w:top="420"/);
 });
 
 test('imports a PDF resume and closes the PDF loading task', async (t) => {

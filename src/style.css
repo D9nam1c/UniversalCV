@@ -133,6 +133,7 @@ textarea { line-height: 1.55; resize: vertical; }
 .button.primary:hover:not(:disabled) { background: var(--accent-dark); }
 .button:disabled { opacity: .52; }
 .import-button { min-width: 85px; }
+.posting-fallback { display: flex; flex-wrap: wrap; gap: 8px; }
 .file-tile { display: flex; align-items: center; gap: 10px; background: #f8f9fd; border: 1px dashed #d7ddeb; border-radius: 9px; margin-top: 15px; padding: 10px; }
 .file-tile-icon { background: var(--surface); border: 1px solid var(--line); color: #637096; border-radius: 7px; width: 32px; height: 32px; }
 .file-tile > div { flex: 1; min-width: 0; }

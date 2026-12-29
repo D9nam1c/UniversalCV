@@ -1,12 +1,12 @@
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const { existsSync } = require('node:fs');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { pathToFileURL } = require('node:url');
 const agent = require('./agent.cjs');
-const { fetchPosting } = require('./posting.cjs');
-const { exportDrafts, readResume } = require('./documents.cjs');
+const { fetchPosting, parseUrl } = require('./posting.cjs');
+const { exportDrafts, prepareOnePageResume, readResume } = require('./documents.cjs');
 const { store, validApplication, validSettings } = require('./workspace.cjs');
 
 const entry = path.join(__dirname, 'index.html');
@@ -93,6 +93,7 @@ async function runOperation(event, work) {
 
 function register() {
   const folder = path.join(app.getPath('documents'), 'UniversalCV');
+  const desktopExports = path.join(app.getPath('desktop'), 'UniversalCV Exports');
   const workspace = store(path.join(app.getPath('userData'), 'workspace.json'), folder);
   const handle = (channel, callback) => ipcMain.handle(channel, (event, ...args) => {
     if (event.sender !== window?.webContents || event.senderFrame?.url !== entryUrl) throw new Error('Unrecognized application frame.');
@@ -119,6 +120,8 @@ function register() {
     String(instruction || '').slice(0, 3000), target, AbortSignal.any([signal, AbortSignal.timeout(12 * 60_000)]), progress,
   )));
   handle('posting:import', (_event, url) => fetchPosting(String(url).trim().slice(0, 2400)));
+  handle('posting:open', (_event, url) => shell.openExternal(parseUrl(String(url).slice(0, 2400)).href));
+  handle('posting:paste', () => clipboard.readText().trim().slice(0, 14001));
   handle('resume:import', async () => {
     const result = await dialog.showOpenDialog(window, {
       title: 'Choose your base resume', properties: ['openFile'],
@@ -133,7 +136,18 @@ function register() {
     });
     return result.canceled ? null : result.filePaths[0];
   });
-  handle('drafts:export', (_event, settings, application) => exportDrafts(validSettings(settings, folder), validApplication(application), printPdf));
+  handle('drafts:export', async (_event, settings, application) => {
+    const preferences = validSettings(settings, folder);
+    const fallback = path.resolve(preferences.directory) === path.resolve(folder) ? desktopExports : undefined;
+    const { base } = await workspace.load();
+    let compacted = false;
+    const location = await exportDrafts(preferences, validApplication(application), printPdf, fallback, async (text, format) => {
+      const result = await prepareOnePageResume(text, format, base.templatePath, printPdf);
+      compacted = result.compacted;
+      return result.bytes;
+    });
+    return { location, compacted, fallbackDirectory: fallback && path.dirname(location) === fallback ? fallback : null };
+  });
   handle('folder:open', async (_event, id) => {
     const data = await workspace.load();
     const location = data.applications.find((application) => application.id === id)?.exportFolder;

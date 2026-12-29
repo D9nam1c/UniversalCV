@@ -3,6 +3,7 @@ const path = require('node:path');
 const AdmZip = require('adm-zip');
 const { load } = require('cheerio');
 const { Document, Packer, Paragraph, TextRun, HeadingLevel } = require('docx');
+const { applyTemplate, paginateInWord } = require('./resume-layout.cjs');
 
 async function readResume(file) {
   const { size } = await fs.stat(file);
@@ -49,7 +50,8 @@ async function readResume(file) {
   }
   text = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trim();
   if (text.length < 30) throw new Error('There was too little selectable text in this file. Paste your resume text if it is a scanned document.');
-  return { name: path.basename(file), text: text.slice(0, 14000), truncated: text.length > 14000 };
+  return { name: path.basename(file), text: text.slice(0, 14000), truncated: text.length > 14000,
+    templatePath: path.extname(file).toLowerCase() === '.docx' ? file : '' };
 }
 
 function documentLines(text, type) {
@@ -93,22 +95,35 @@ function pdfHtml(text, type) {
   </style>${body}`;
 }
 
-async function exportDrafts(settings, application, printPdf) {
+async function makeExportFolder(directory, prefix, fallbackDirectory) {
+  try {
+    await fs.mkdir(directory, { recursive: true });
+    return await fs.mkdtemp(path.join(directory, prefix));
+  } catch (error) {
+    const unavailable = ['ENOENT', 'ENOTDIR', 'EACCES', 'EPERM', 'EROFS'].includes(error.code);
+    if (!unavailable) throw error;
+    if (fallbackDirectory) return makeExportFolder(fallbackDirectory, prefix);
+    throw new Error(`Could not create an export folder in ${directory}. Choose a writable folder in Settings under File export.`, { cause: error });
+  }
+}
+
+async function exportDrafts(settings, application, printPdf, fallbackDirectory, prepareResume) {
   const { resume, letter, role, company } = application;
   if (!resume.trim() || !letter.trim()) throw new Error('Both drafts must contain text before exporting.');
   const { directory, format } = settings;
   if (!path.isAbsolute(directory)) throw new Error('Select an export folder in Settings.');
   const files = await Promise.all([['resume', resume], ['letter', letter]].map(async ([type, text]) => {
-    const filename = `${type === 'resume' ? 'Resume' : 'Cover Letter'}.${format}`;
-    const data = format === 'docx' ? await word(text, type)
+    const extension = type === 'resume' && prepareResume && format === 'txt' ? 'pdf' : format;
+    const filename = `${type === 'resume' ? 'Resume' : 'Cover Letter'}.${extension}`;
+    const data = type === 'resume' && prepareResume ? await prepareResume(text, extension)
+      : format === 'docx' ? await word(text, type)
       : format === 'pdf' ? await printPdf(pdfHtml(text, type)) : Buffer.from(text, 'utf8');
     return { filename, data };
   }));
   const label = [company, role].filter(Boolean).join(' - ').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').trim().slice(0, 86) || 'Application';
   const now = new Date();
   const date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
-  await fs.mkdir(directory, { recursive: true });
-  const folder = await fs.mkdtemp(path.join(directory, `${label} - ${date} - `));
+  const folder = await makeExportFolder(directory, `${label} - ${date} - `, fallbackDirectory);
   try {
     // Stage both files first so a failed export never leaves a partially written document.
     for (const { filename, data } of files) await fs.writeFile(path.join(folder, `${filename}.partial`), data, { flag: 'wx' });
@@ -124,4 +139,24 @@ async function exportDrafts(settings, application, printPdf) {
   return folder;
 }
 
-module.exports = { exportDrafts, readResume };
+async function prepareOnePageResume(text, format, templatePath, printPdf) {
+  if (process.platform === 'win32' && (templatePath || format === 'docx')) {
+    let template;
+    if (templatePath) {
+      try { template = await fs.readFile(templatePath); }
+      catch { throw new Error('The original Word resume is unavailable. Select it again under Base resume.'); }
+    }
+    const docx = template ? applyTemplate(template, text) : await word(text, 'resume');
+    return paginateInWord(docx, format);
+  }
+  if (templatePath || format === 'docx') throw new Error('Layout preservation and one-page Word export require desktop Microsoft Word on Windows.');
+  const bytes = await printPdf(pdfHtml(text, 'resume'));
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = getDocument({ data: new Uint8Array(bytes) });
+  try {
+    if ((await task.promise).numPages !== 1) throw new Error('The resume exceeds one page. Shorten the draft or ask Revision chat to condense it before exporting.');
+    return { bytes, compacted: false };
+  } finally { await task.destroy(); }
+}
+
+module.exports = { exportDrafts, prepareOnePageResume, readResume };

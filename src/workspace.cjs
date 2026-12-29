@@ -38,10 +38,14 @@ function normalize(input, directory) {
   const applications = Array.isArray(input?.applications) ? input.applications.filter((entry) => entry && typeof entry.id === 'string' && entry.id).map(validApplication) : [];
   return {
     settings: validSettings(input?.settings, directory),
-    base: { name: text(input?.base?.name, 260), text: text(input?.base?.text, 14000) },
+    base: { name: text(input?.base?.name, 260), text: text(input?.base?.text, 14000), templatePath: resumeTemplate(input?.base?.templatePath) },
     activeId: applications.some(({ id }) => id === input?.activeId) ? input.activeId : '',
     applications,
   };
+}
+
+function resumeTemplate(file) {
+  return typeof file === 'string' && file.length <= 1200 && path.isAbsolute(file) && path.extname(file).toLowerCase() === '.docx' ? file : '';
 }
 
 function store(file, directory) {

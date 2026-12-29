@@ -53,6 +53,7 @@ let working = '';
 let importing = false;
 let exporting = false;
 let baseFile = '';
+let baseTemplate = '';
 let toastTimer;
 let revisionRequest = '';
 
@@ -108,7 +109,7 @@ function updateCount() {
 
 function renderBase() {
   byId('baseName').textContent = data.base.text ? data.base.name || 'Pasted resume' : 'Add your resume';
-  byId('baseMeta').textContent = data.base.text ? 'Ready to use in new applications' : 'PDF, DOCX, TXT, or pasted text';
+  byId('baseMeta').textContent = data.base.templatePath ? 'Original Word layout available' : data.base.text ? 'Add an editable DOCX to preserve layout' : 'PDF, DOCX, TXT, or pasted text';
   byId('baseButtonLabel').textContent = data.base.text ? 'Edit resume' : 'Add resume';
 }
 
@@ -168,6 +169,7 @@ function refreshControls() {
   byId('newApplication').disabled = locked;
   byId('historyNew').disabled = locked;
   byId('importPosting').disabled = Boolean(working || importing);
+  byId('pastePosting').disabled = Boolean(working || importing);
   byId('generate').disabled = locked;
   byId('generateLabel').textContent = working === 'generate' ? 'Generating drafts…' : current().generatedAt ? 'Generate a new version' : 'Generate application drafts';
   byId('cancelGeneration').hidden = working !== 'generate';
@@ -252,6 +254,7 @@ function activate(id) {
   byId('revisionTarget').value = 'resume';
   byId('chatInput').value = '';
   for (const name of ['importFeedback', 'generateFeedback', 'chatFeedback']) notice(name);
+  byId('postingFallback').hidden = true;
   persist();
   renderWorkspace();
   switchView('workspace');
@@ -265,6 +268,7 @@ async function importPosting() {
   if (app.description.trim() && !window.confirm('Replace the current job description with text from this URL?')) return false;
   const originalDescription = app.description;
   importing = true;
+  byId('postingFallback').hidden = true;
   refreshControls();
   notice('importFeedback', 'Reading the public posting…');
   try {
@@ -281,9 +285,32 @@ async function importPosting() {
     notice('importFeedback', page.truncated ? 'Posting imported and shortened to fit. Review the text below.' : 'Posting imported. Review the text below.', 'success');
     return true;
   } catch (error) {
-    notice('importFeedback', `Could not import this posting. ${detail(error)} You can paste the job description below.`, 'error');
+    if (byId('jobUrl').value.trim() !== url) return false;
+    notice('importFeedback', `Could not import this posting. ${detail(error)}`, 'error');
+    byId('postingFallback').hidden = false;
     return false;
   } finally { importing = false; refreshControls(); }
+}
+
+async function pastePosting() {
+  if (working || importing) return;
+  const app = current();
+  const previous = app.description;
+  try {
+    const text = await api.pastePosting();
+    if (text.length < 40 || /^https?:\/\/\S+$/i.test(text)) {
+      notice('importFeedback', 'Copy the job description from the browser, then try pasting again.', 'error');
+      return;
+    }
+    if (working || importing || current().id !== app.id || app.description !== previous) return;
+    if (previous.trim() && !window.confirm('Replace the current job description with the copied text?')) return;
+    app.description = text.slice(0, 14000);
+    remember(app);
+    renderWorkspace();
+    notice('importFeedback', text.length > 14000 ? 'Description pasted and shortened to fit.' : 'Description pasted. Review the text below.', 'success');
+    byId('postingFallback').hidden = true;
+    byId('jobDescription').focus();
+  } catch (error) { notice('importFeedback', detail(error), 'error'); }
 }
 
 async function exportFiles(automatic = false) {
@@ -292,10 +319,13 @@ async function exportFiles(automatic = false) {
   exporting = true;
   refreshControls();
   try {
-    app.exportFolder = await api.exportDrafts(data.settings, app);
+    const destination = data.settings.directory;
+    const { location, fallbackDirectory, compacted } = await api.exportDrafts(data.settings, app);
+    app.exportFolder = location;
+    if (fallbackDirectory && data.settings.directory === destination) data.settings.directory = fallbackDirectory;
     remember(app);
     renderDraft();
-    toast('Resume and cover letter exported.');
+    toast(fallbackDirectory ? `Documents was unavailable. Both files were saved in ${fallbackDirectory}.` : compacted ? 'Both files were exported. Resume spacing was tightened to fit one page.' : 'One-page resume and cover letter exported.', fallbackDirectory ? 8500 : undefined);
   } catch (error) {
     toast(`${automatic ? 'Drafts are saved in the workspace. Export failed.' : 'Export failed.'} ${detail(error)}`, 7500);
   } finally { exporting = false; refreshControls(); }
@@ -388,6 +418,7 @@ async function applyProposal() {
 
 function openBase() {
   baseFile = data.base.name;
+  baseTemplate = data.base.templatePath;
   byId('baseText').value = data.base.text;
   notice('baseDialogFeedback');
   byId('baseDialog').showModal();
@@ -400,6 +431,7 @@ async function chooseResume() {
     if (!result) return;
     byId('baseText').value = result.text;
     baseFile = result.name;
+    baseTemplate = result.templatePath;
     notice('baseDialogFeedback', result.truncated ? 'Resume shortened to 14,000 characters. Review the imported text.' : `${result.name} imported. Review the text before saving.`, 'success');
   } catch (error) { notice('baseDialogFeedback', detail(error), 'error'); }
   finally { byId('chooseResume').disabled = false; }
@@ -484,8 +516,14 @@ function bind() {
     if (app.id || value.trim()) remember(app);
     notice('generateFeedback');
     if (field === 'description') updateCount();
+    if (field === 'url') { byId('postingFallback').hidden = true; notice('importFeedback'); }
   });
   byId('importPosting').addEventListener('click', importPosting);
+  byId('openPosting').addEventListener('click', async () => {
+    try { await api.openPosting(byId('jobUrl').value.trim()); }
+    catch (error) { notice('importFeedback', detail(error), 'error'); }
+  });
+  byId('pastePosting').addEventListener('click', pastePosting);
   byId('jobUrl').addEventListener('keydown', (event) => { if (event.key === 'Enter' && !byId('importPosting').disabled) importPosting(); });
   byId('generate').addEventListener('click', generate);
   byId('exportDrafts').addEventListener('click', () => exportFiles());
@@ -531,7 +569,7 @@ function bind() {
   byId('saveBase').addEventListener('click', async () => {
     const value = byId('baseText').value.trim();
     if (value.length < 30) { notice('baseDialogFeedback', 'Add at least 30 characters of resume text.', 'error'); return; }
-    data.base = { name: baseFile, text: value };
+    data.base = { name: baseFile, text: value, templatePath: baseTemplate };
     if (await persist() === false) return;
     byId('baseDialog').close();
     renderBase();
